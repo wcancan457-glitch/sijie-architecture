@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="饲界 AI 互动文字游戏的产品架构：导演模式互动叙事、双引擎核心机制与评测体系">
+  <title>饲界｜产品架构</title>
+<style>
+  /* ===== 饲界 · 暗金书阁 / 互动剧场 独立视觉 ===== */
+  :root{
+    --ink-950:#050406; --ink-900:#080608; --ink-800:#151016; --ink-700:#221a26; --ink-600:#2e2430;
+    --parchment-100:#FFF6DF; --parchment-300:#E6D8B8; --parchment-500:#C6B492; --parchment-700:#9a8a6a;
+    --gold-300:#F1CF91; --gold-500:#D9B675; --gold-700:#6C5127;
+    --rose-300:#E6A5B8; --rose-600:#a96a7e;
+    --cyan:#9FD5FF; --cyan-600:#5f94c0;
+    --line:rgba(241,207,145,.14); --line-strong:rgba(241,207,145,.32);
+    --serif:"Songti SC","STSong","Noto Serif CJK SC",serif;
+    --sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    --mono:"Cascadia Mono","SFMono-Regular",Consolas,monospace;
+    --radius:6px; --max:1440px; --bar:60px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--parchment-300);background:var(--ink-950);font-family:var(--sans);font-size:15px;line-height:1.75}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;
+    background:radial-gradient(1200px 700px at 50% -10%,rgba(108,81,39,.16),transparent 60%),
+               radial-gradient(900px 500px at 100% 100%,rgba(169,106,126,.07),transparent 55%)}
+  button{font:inherit}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--gold-300);outline-offset:2px}
+  ::selection{color:var(--ink-950);background:var(--gold-300)}
+  .skip{position:fixed;z-index:999;left:12px;top:-60px;padding:8px 12px;color:var(--ink-950);background:var(--gold-300)}
+  .skip:focus{top:8px}
+  .topbar{height:var(--bar);position:sticky;z-index:100;top:0;color:var(--parchment-100);background:rgba(5,4,6,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .topbar-inner{width:min(var(--max),100%);height:100%;margin:auto;padding:0 22px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .brand{display:flex;align-items:baseline;gap:12px;color:inherit;text-decoration:none}
+  .brand strong{font-family:var(--serif);font-size:26px;font-weight:600;letter-spacing:.14em;color:var(--gold-300)}
+  .brand span,.topbar-title{color:var(--parchment-500);font-family:var(--mono);font-size:10px;letter-spacing:.08em}
+  .topbar-title{justify-self:center}
+  .timecode{justify-self:end;display:flex;align-items:center;gap:9px;color:var(--gold-500);font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums}
+  .rec{width:7px;height:7px;background:var(--rose-300);border-radius:50%}
+  .hero{width:min(var(--max),100%);margin:auto;padding:46px 24px 32px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:56px;align-items:end}
+  h1,h2,h3,p{margin-top:0}
+  h1{margin-bottom:0;font-family:var(--serif);font-size:clamp(46px,5.6vw,80px);font-weight:600;line-height:1.02;letter-spacing:.02em;color:var(--parchment-100)}
+  h1 span{display:block;margin-top:22px;font-size:clamp(21px,2.6vw,34px);line-height:1.3;letter-spacing:.04em;color:var(--gold-300)}
+  .hero-copy{max-width:54ch;margin:0;color:var(--parchment-500);font-size:15px}
+  .hero-copy strong{color:var(--parchment-100)}
+  .truth-line{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--parchment-700);font-size:12px}
+  .workspace{width:min(var(--max),calc(100% - 32px));min-height:780px;margin:0 auto 64px;display:grid;grid-template-columns:264px minmax(0,1fr);background:var(--ink-900);border:1px solid var(--line);border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+  .directory{min-width:0;padding:20px 14px 16px;display:flex;flex-direction:column;color:var(--parchment-300);background:var(--ink-800);border-right:1px solid var(--line);position:sticky;top:var(--bar);align-self:start;max-height:calc(100vh - var(--bar));overflow-y:auto}
+  .directory-head{padding:4px 8px 16px;border-bottom:1px solid var(--line)}
+  .directory-head b{display:block;font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.12em;color:var(--gold-300)}
+  .directory-head span{color:var(--parchment-700);font-family:var(--mono);font-size:9px;letter-spacing:.1em}
+  .nav-group{margin-top:18px}
+  .nav-label{margin:0 8px 8px;color:var(--gold-700);font-family:var(--mono);font-size:9px;letter-spacing:.14em}
+  .nav-button{width:100%;min-height:44px;padding:9px 10px;display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;border:1px solid transparent;border-radius:var(--radius);color:var(--parchment-500);background:transparent;text-align:left;cursor:pointer}
+  .nav-button:hover{color:var(--parchment-100);background:var(--ink-700);border-color:var(--line)}
+  .nav-button[aria-selected=true]{color:var(--parchment-100);background:linear-gradient(90deg,rgba(108,81,39,.28),rgba(108,81,39,.06));border-color:var(--line-strong)}
+  .nav-button .index{color:var(--gold-700);font-family:var(--mono);font-size:10px}
+  .nav-button[aria-selected=true] .index{color:var(--gold-300)}
+  .nav-button .name{min-width:0;font-size:13px}
+  .nav-button .mark{width:6px;height:6px;background:transparent;transform:rotate(45deg)}
+  .nav-button[aria-selected=true] .mark{background:var(--rose-300)}
+  .directory-foot{margin-top:auto;padding:16px 8px 0;border-top:1px solid var(--line);color:var(--parchment-700);font-size:10px;line-height:1.7}
+  .stage{min-width:0;position:relative;background:var(--ink-900)}
+  .stage-chrome{height:44px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;color:var(--parchment-700);background:var(--ink-950);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:9px;letter-spacing:.06em}
+  .chrome-dots{display:flex;gap:6px}.chrome-dots i{width:7px;height:7px;border-radius:50%;background:var(--ink-600)}.chrome-dots i:first-child{background:var(--rose-600)}.chrome-dots i:nth-child(2){background:var(--gold-700)}
+  .view{display:block;min-height:0;scroll-margin-top:calc(var(--bar) + 76px)}
+  .view-head{padding:30px 34px 22px;display:flex;justify-content:space-between;gap:32px;border-bottom:1px solid var(--line)}
+  .view-head h2{margin:0;font-family:var(--serif);font-size:clamp(27px,3vw,40px);font-weight:600;line-height:1.2;letter-spacing:.04em;color:var(--parchment-100)}
+  .view-head p{max-width:56ch;margin:8px 0 0;color:var(--parchment-500);font-size:13px}
+  .state{flex:none;align-self:flex-start;padding:5px 9px;color:var(--gold-500);background:rgba(108,81,39,.16);border:1px solid var(--line-strong);border-radius:3px;font-family:var(--mono);font-size:9px;letter-spacing:.08em}
+  /* ===== 通用内容面板 ===== */
+  .story-body{padding:26px 34px 36px}
+  .pitch{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:20px}
+  .pitch-card{padding:24px;background:var(--ink-800);border:1px solid var(--line);border-radius:8px}
+  .pitch-card h3{margin-bottom:14px;color:var(--gold-500);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.12em}
+  .pitch-line{font-family:var(--serif);font-size:22px;line-height:1.65;font-weight:600;color:var(--parchment-100)}
+  .pitch-line em{font-style:normal;color:var(--gold-300)}
+  .pitch-note{margin-top:14px;color:var(--parchment-500);font-size:12px;line-height:1.8}
+  .keyword-box{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .keyword-box span{display:inline-block;margin:0 6px 6px 0;padding:3px 7px;color:var(--gold-300);background:rgba(108,81,39,.14);border:1px solid var(--line-strong);border-radius:3px;font-family:var(--mono);font-size:9px}
+  .frame-order{margin:0;padding:0;list-style:none}
+  .frame-order li{padding:10px 0;display:grid;grid-template-columns:62px 1fr;gap:10px;border-bottom:1px solid var(--line);font-size:12px}
+  .frame-order code{color:var(--gold-500);font-family:var(--mono);font-size:9px}
+  .frame-order span{color:var(--parchment-300)}
+  .pain-map{margin-top:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+  .pain-cell{padding:16px;background:var(--ink-800);min-height:150px}
+  .pain-cell b{display:flex;align-items:baseline;gap:8px;font-family:var(--serif);font-size:16px;color:var(--parchment-100)}
+  .pain-cell b i{font-style:normal;color:var(--rose-300);font-family:var(--mono);font-size:9px}
+  .pain-cell p{margin:8px 0 0;color:var(--parchment-500);font-size:11px;line-height:1.7}
+  .pain-cell .fix{display:block;margin-top:9px;color:var(--gold-500);font-size:10px;line-height:1.6}
+  .pain-cell .fix::before{content:"饲界 · ";color:var(--gold-300);font-weight:600}
+  .opportunity{margin-top:20px;padding:16px 18px;background:var(--ink-800);border-left:3px solid var(--gold-300);border-radius:4px}
+  .opportunity b{color:var(--gold-300);font-size:12px}
+  .opportunity p{margin:6px 0 0;font-size:12px;line-height:1.8;color:var(--parchment-500)}
+  .overview-body{padding:26px 34px 34px}
+  .overview-monitor{display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden;background:var(--ink-800);border:1px solid var(--line);border-radius:8px}
+  .brief-rail{padding:22px;border-right:1px solid var(--line)}
+  .brief-rail h3{margin-bottom:12px;color:var(--gold-500);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.1em}
+  .idea{padding:13px;color:var(--parchment-100);background:var(--ink-700);border:1px solid var(--line-strong);border-radius:4px;font-family:var(--serif);font-size:15px;line-height:1.85}
+  .brief-fields{margin:16px 0 0;padding:0;list-style:none}
+  .brief-fields li{padding:8px 0;display:grid;grid-template-columns:70px 1fr;gap:8px;border-bottom:1px solid var(--line);font-size:11px}
+  .brief-fields span{color:var(--parchment-700)}.brief-fields b{font-weight:500;color:var(--parchment-300)}
+  .monitor-main{min-width:0}
+  .monitor-title{height:42px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;color:var(--parchment-700);background:var(--ink-950);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:9px;letter-spacing:.08em}
+  .stage-gallery{min-height:330px;padding:20px;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--line)}
+  .stage-frame{min-width:0;padding:12px 9px 10px;display:flex;flex-direction:column;background:var(--ink-800)}
+  .stage-frame b{font-family:var(--serif);font-size:15px;color:var(--parchment-100)}
+  .stage-frame small{color:var(--gold-700);font-size:9px;font-family:var(--mono)}
+  .frame-art{min-height:190px;margin-top:10px;position:relative;overflow:hidden;background:var(--ink-700);border:1px solid var(--line)}
+  .generated-visual,.generated-output{background-color:#0b0a0d;background-repeat:no-repeat;background-position:center;background-size:cover}
+  .visual-0{background-image:radial-gradient(circle at 30% 30%,rgba(241,207,145,.28),transparent 45%),linear-gradient(160deg,#3a2c20 0 40%,#6c5127 42% 58%,#221a18 60%)}
+  .visual-1{background-image:repeating-linear-gradient(to bottom,rgba(230,216,184,.14) 0 16px,transparent 17px 18px),linear-gradient(160deg,#1d1518,#2e1f26)}
+  .visual-2{background-image:linear-gradient(45deg,transparent 49%,rgba(159,213,255,.4) 50%,transparent 51%),linear-gradient(transparent 49%,rgba(230,165,184,.4) 50%,transparent 51%),linear-gradient(160deg,#151018,#231826)}
+  .visual-3{background-image:linear-gradient(90deg,rgba(241,207,145,.25) 1px,transparent 1px),linear-gradient(180deg,rgba(241,207,145,.18) 1px,transparent 1px),linear-gradient(160deg,#18130e,#241b12)}
+  .visual-4{background-image:linear-gradient(135deg,rgba(230,216,184,.12) 0 30%,transparent 31% 70%,rgba(230,216,184,.12) 71%),linear-gradient(160deg,#141017,#1e1720)}
+  .visual-5{background-image:radial-gradient(circle at 50% 45%,rgba(159,213,255,.2) 0 12%,transparent 13%),linear-gradient(160deg,#0f1216,#161a20)}
+  .flow-strip{padding:14px 18px;display:grid;grid-template-columns:repeat(6,1fr);background:var(--ink-950);border-top:1px solid var(--line)}
+  .flow-node{min-width:0;position:relative;padding:8px 10px;color:var(--parchment-500);border-right:1px solid var(--line);cursor:pointer;background:transparent;text-align:left}
+  .flow-node:last-child{border-right:0}.flow-node:hover{color:var(--parchment-100)}
+  .flow-node b{display:block;font-size:11px}.flow-node span{font-family:var(--mono);font-size:8px;color:var(--gold-700)}
+  .flow-node:not(:last-child)::after{content:"";position:absolute;z-index:2;right:-4px;top:50%;width:7px;height:7px;border-top:1px solid var(--gold-700);border-right:1px solid var(--gold-700);transform:translateY(-50%) rotate(45deg)}
+  .architecture-summary{margin-top:24px;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .summary-layer{padding:15px 12px;border-right:1px solid var(--line)}.summary-layer:last-child{border-right:0}
+  .summary-layer b{display:block;font-size:12px;color:var(--parchment-100)}.summary-layer span{display:block;margin-top:4px;color:var(--parchment-700);font-size:10px}
+  .loop-note{margin-top:18px;padding:14px 16px;background:var(--ink-800);border-left:3px solid var(--gold-300);border-radius:4px;color:var(--parchment-500);font-size:12px;line-height:1.8}
+  .loop-note b{color:var(--gold-300)}
+  .agent-body{padding:24px 34px 34px}
+  .agent-monitor{display:grid;grid-template-columns:312px minmax(0,1fr);overflow:hidden;background:var(--ink-800);border:1px solid var(--line);border-radius:8px}
+  .agent-input{padding:22px;border-right:1px solid var(--line)}
+  .agent-input h3,.artifact h3,.detail-section h3{margin-bottom:13px;font-size:13px}
+  .agent-input h3{color:var(--gold-500);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.1em}
+  .input-list{margin:0;padding:0;list-style:none}
+  .input-list li{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--parchment-300)}
+  .input-list code{display:block;color:var(--gold-700);font-family:var(--mono);font-size:9px}
+  .prompt-fields{margin-top:20px;padding-top:15px;border-top:1px solid var(--line)}
+  .prompt-fields b{display:block;margin-bottom:8px;color:var(--parchment-100);font-size:11px}
+  .prompt-fields span{display:inline-block;margin:0 5px 6px 0;padding:3px 6px;color:var(--gold-300);background:rgba(108,81,39,.14);border:1px solid var(--line-strong);border-radius:3px;font-family:var(--mono);font-size:9px}
+  .gap-note{margin-top:16px;padding:10px 12px;color:var(--gold-500);background:rgba(108,81,39,.12);border:1px solid var(--line-strong);border-radius:4px;font-size:10px;line-height:1.6}
+  .artifact{min-width:0;padding:22px;background:var(--ink-900)}
+  .artifact-top{display:flex;justify-content:space-between;gap:18px;color:var(--parchment-700);font-family:var(--mono);font-size:9px;letter-spacing:.08em}
+  .artifact-screen{min-height:286px;margin-top:13px;padding:20px;border:1px solid var(--line);border-radius:6px;background:var(--ink-800)}
+  .artifact-copy{width:100%}
+  .artifact-copy h4{margin:0 0 16px;font-family:var(--serif);font-size:24px;font-weight:600;color:var(--parchment-100)}
+  .output-list{margin:0;padding:0;list-style:none}
+  .output-list li{padding:9px 0;display:grid;grid-template-columns:120px 1fr;gap:12px;border-bottom:1px solid var(--line);font-size:12px}
+  .output-list code{color:var(--gold-500);font-family:var(--mono);font-size:10px}
+  .detail-grid{margin-top:22px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.55fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .detail-section{padding:22px 0}.detail-section:first-child{padding-right:26px;border-right:1px solid var(--line)}.detail-section:last-child{padding-left:26px}
+  .detail-section h3{color:var(--gold-500);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.1em}
+  .run-list{margin:0;padding:0;list-style:none;counter-reset:run}
+  .run-list li{counter-increment:run;padding:10px 0;display:grid;grid-template-columns:30px 130px 1fr;gap:10px;border-bottom:1px solid var(--line);font-size:12px}
+  .run-list li::before{content:counter(run,decimal-leading-zero);color:var(--rose-300);font-family:var(--mono);font-size:10px}
+  .run-list b{font-size:12px;color:var(--parchment-100)}.run-list span{color:var(--parchment-500)}
+  .control-block{padding:11px 0;border-bottom:1px solid var(--line)}
+  .control-block b{display:block;font-size:11px;color:var(--parchment-100)}.control-block p{margin:4px 0 0;color:var(--parchment-500);font-size:11px}
+  .handoff-bar{margin-top:20px;display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr;align-items:center}
+  .handoff-node{min-height:62px;padding:10px;background:var(--ink-800);border:1px solid var(--line)}
+  .handoff-node.current{color:var(--parchment-100);background:var(--ink-700);border-color:var(--line-strong)}
+  .handoff-node span{display:block;color:var(--gold-700);font-family:var(--mono);font-size:8px}
+  .handoff-node b{display:block;margin-top:4px;font-size:11px}
+  .connector{height:1px;background:var(--line-strong)}
+  .system-body,.data-body,.role-body{padding:26px 34px 36px}
+  .layer-stack{background:var(--ink-800);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .layer{display:grid;grid-template-columns:150px minmax(0,1fr) 230px;border-bottom:1px solid var(--line);color:var(--parchment-300)}
+  .layer:last-child{border-bottom:0}.layer-name{padding:18px;color:var(--gold-300);font-size:12px}
+  .layer-nodes{padding:13px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .layer-nodes span{padding:8px;background:var(--ink-700);border-radius:4px;font-size:11px;color:var(--parchment-300)}
+  .layer-purpose{padding:16px;color:var(--parchment-700);font-size:10px}
+  .architecture-note{margin-top:18px;padding:15px 0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .architecture-note div{padding:0 15px;border-right:1px solid var(--line)}.architecture-note div:last-child{border-right:0}
+  .architecture-note b{display:block;font-size:12px;color:var(--parchment-100)}.architecture-note p{margin:5px 0 0;color:var(--parchment-500);font-size:11px}
+  .role-grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .role-col{padding:22px}.role-col:first-child{border-right:1px solid var(--line)}
+  .role-col h3{font-family:var(--serif);font-size:22px;color:var(--gold-300)}
+  .role-col ul{margin:0;padding-left:18px}.role-col li{margin:8px 0;font-size:12px;color:var(--parchment-300)}
+  .truth-box{margin-top:22px;padding:18px;background:var(--ink-800);border:1px solid var(--line);border-radius:6px}
+  .truth-box b{color:var(--gold-300)}.truth-box p{margin:7px 0 0;font-size:12px;color:var(--parchment-500)}
+  .diff-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .diff-card{padding:18px;background:var(--ink-800);border:1px solid var(--line);border-top:3px solid var(--rose-300);border-radius:6px}
+  .diff-card h3{margin:0 0 6px;font-family:var(--serif);font-size:18px;color:var(--parchment-100)}
+  .diff-card .tag{display:inline-block;margin-bottom:8px;color:var(--rose-300);font-family:var(--mono);font-size:9px;letter-spacing:.06em}
+  .diff-card p{margin:6px 0 0;color:var(--parchment-500);font-size:11px;line-height:1.75}
+  .diff-card .result{margin-top:10px;padding:9px 11px;color:var(--gold-300);background:rgba(108,81,39,.14);border-left:3px solid var(--gold-500);border-radius:3px;font-size:11px}
+  .method-box{margin-top:18px;padding:16px 18px;background:var(--ink-800);border:1px solid var(--line);border-radius:6px}
+  .method-box b{color:var(--gold-300);font-size:12px}
+  .method-box p{margin:6px 0 0;font-size:12px;line-height:1.8;color:var(--parchment-500)}
+  .concept-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .concept-card{padding:16px;background:var(--ink-800);border:1px solid var(--line);border-top:2px solid var(--gold-700);border-radius:6px}
+  .concept-card h3{margin:0 0 4px;color:var(--parchment-100);font-size:14px}
+  .concept-card .en{display:block;margin-bottom:8px;color:var(--gold-700);font-family:var(--mono);font-size:9px;letter-spacing:.06em}
+  .concept-card p{margin:6px 0 0;color:var(--parchment-500);font-size:11px;line-height:1.75}
+  .concept-card .map{display:block;margin-top:9px;color:var(--gold-500);font-size:10px;line-height:1.7}
+  .concept-card .map::before{content:"饲界对应 · ";color:var(--gold-300);font-weight:600}
+  .qa-list{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+  .qa-item{padding:18px 2px;border-bottom:1px solid var(--line)}
+  .qa-item .q{display:flex;gap:12px;font-size:14px;font-weight:600;color:var(--parchment-100)}
+  .qa-item .q i{flex:none;color:var(--rose-300);font-family:var(--mono);font-size:10px;font-style:normal;padding-top:3px}
+  .qa-item .a{margin:9px 0 0 34px;color:var(--parchment-500);font-size:12px;line-height:1.85}
+  .qa-item .a b{color:var(--gold-300)}
+  .qa-tip{margin-top:16px;padding:13px 16px;color:var(--gold-500);background:rgba(108,81,39,.12);border:1px solid var(--line-strong);border-radius:4px;font-size:11px;line-height:1.75}
+  /* ===== 评测体系 ===== */
+  .eval-head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:16px;margin-bottom:18px}
+  .metric-card{padding:18px;background:var(--ink-800);border:1px solid var(--line);border-radius:8px}
+  .metric-card h3{margin:0 0 8px;color:var(--gold-500);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.1em}
+  .metric-big{font-family:var(--serif);font-size:30px;font-weight:600;color:var(--parchment-100)}
+  .metric-big small{font-size:13px;color:var(--parchment-700);font-weight:400}
+  .metric-card p{margin:8px 0 0;color:var(--parchment-500);font-size:11px;line-height:1.75}
+  .layer-table{width:100%;border-collapse:collapse;font-size:11px;background:var(--ink-800)}
+  .layer-table th,.layer-table td{padding:10px 12px;text-align:left;border:1px solid var(--line);vertical-align:top}
+  .layer-table th{background:var(--ink-700);color:var(--gold-500);font-weight:600}
+  .layer-table td b{display:block;font-size:12px;color:var(--parchment-100)}
+  .layer-table td small{display:block;margin-top:3px;color:var(--parchment-700);font-size:10px;line-height:1.6}
+  .pass{color:var(--cyan);font-weight:600}
+  .warn{color:var(--gold-300);font-weight:600}
+  .eval-note{margin-top:16px;padding:13px 16px;color:var(--parchment-500);background:var(--ink-800);border:1px solid var(--line-strong);border-radius:4px;font-size:11px;line-height:1.8}
+  .statusbar{height:36px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;color:var(--parchment-700);background:var(--ink-950);border-top:1px solid var(--line);font-family:var(--mono);font-size:8px;letter-spacing:.06em}
+  .statusbar b{color:var(--gold-500);font-weight:500}
+  @media(max-width:1050px){
+    .hero{grid-template-columns:1fr;gap:22px}.hero-copy{max-width:72ch}
+    .workspace{grid-template-columns:222px minmax(0,1fr)}
+    .overview-monitor,.agent-monitor{grid-template-columns:1fr}.brief-rail,.agent-input{border-right:0;border-bottom:1px solid var(--line)}
+    .brief-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+    .stage-gallery{overflow-x:auto;grid-template-columns:repeat(6,145px)}
+    .layer{grid-template-columns:120px minmax(0,1fr)}.layer-purpose{grid-column:2;border-left:1px solid var(--line);padding-top:0}
+    .eval-head{grid-template-columns:1fr}
+  }
+  @media(max-width:760px){
+    :root{--bar:56px}
+    .topbar-inner{padding:0 14px;grid-template-columns:1fr auto}.topbar-title{display:none}.brand span{display:none}
+    .hero{padding:30px 16px 24px}.hero h1{font-size:48px}.hero h1 span{font-size:22px}
+    .workspace{width:100%;margin-bottom:0;display:block;border-radius:0;border-left:0;border-right:0;box-shadow:none}
+    .directory{position:sticky;z-index:80;top:var(--bar);padding:0;display:block;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);background:var(--ink-800)}
+    .directory-head,.nav-label,.directory-foot{display:none}.directory nav{display:flex;width:max-content}
+    .nav-group{margin:0;display:flex}.nav-button{width:auto;min-width:118px;min-height:52px;padding:8px 10px;grid-template-columns:20px 1fr 6px;border-right:1px solid var(--line);border-radius:0}
+    .view{min-height:0}.view-head{padding:25px 16px 19px}.view-head{display:block}.state{display:inline-block;margin-top:12px}
+    .overview-body,.agent-body,.system-body,.data-body,.role-body,.story-body{padding:18px 16px 28px}
+    .brief-fields{display:block}.stage-gallery{min-height:290px;padding:14px;grid-template-columns:repeat(6,138px)}.frame-art{min-height:160px}
+    .flow-strip{overflow-x:auto;grid-template-columns:repeat(6,128px)}
+    .architecture-summary{overflow-x:auto;grid-template-columns:repeat(5,155px)}
+    .agent-monitor{display:block}.artifact-screen{min-height:250px}.agent-input{padding:18px}.artifact{padding:18px}
+    .detail-grid{grid-template-columns:1fr}.detail-section:first-child{padding-right:0;border-right:0}.detail-section:last-child{padding-left:0;border-top:1px solid var(--line)}
+    .run-list li{grid-template-columns:28px 105px 1fr}
+    .handoff-bar{grid-template-columns:1fr}.connector{width:1px;height:18px;margin:auto}
+    .layer{grid-template-columns:1fr}.layer-name{padding-bottom:8px}.layer-nodes{grid-template-columns:1fr 1fr;border-right:0}.layer-purpose{grid-column:auto;border-left:0;padding-top:12px}
+    .architecture-note{grid-template-columns:1fr}.architecture-note div{padding:13px 0;border-right:0;border-bottom:1px solid var(--line)}.architecture-note div:last-child{border-bottom:0}
+    .role-grid{grid-template-columns:1fr}.role-col:first-child{border-right:0;border-bottom:1px solid var(--line)}
+    .pain-map{grid-template-columns:1fr}
+    .diff-grid,.concept-grid{grid-template-columns:1fr}
+    .statusbar{display:none}
+  }
+  @media(max-width:430px){
+    .hero h1{font-size:42px}.hero h1 span{font-size:20px}
+    .timecode span:last-child{display:none}
+    .view-head h2{font-size:29px}
+    .output-list li{grid-template-columns:100px 1fr}.run-list li{grid-template-columns:26px 1fr}.run-list span{grid-column:2}
+    .layer-table{font-size:10px}.layer-table th,.layer-table td{padding:8px}
+  }
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+    /* 关键词悬停解释 */
+    .keyword-box span{position:relative;cursor:help}
+    .keyword-box span::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%) scale(.97);opacity:0;visibility:hidden;width:max-content;max-width:230px;padding:8px 11px;background:var(--ink-700);border:1px solid var(--line-strong);border-radius:6px;color:var(--parchment-300);font-family:var(--sans);font-size:11px;line-height:1.65;text-align:left;white-space:normal;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:opacity .16s ease,visibility .16s ease,transform .16s ease;pointer-events:none}
+    .keyword-box span:hover::after{opacity:1;visibility:visible;transform:translateX(-50%) scale(1)}
+    .keyword-box span::before{content:"";position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%) rotate(45deg);width:8px;height:8px;background:var(--ink-700);border-right:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);opacity:0;visibility:hidden;z-index:40;transition:opacity .16s ease,visibility .16s ease}
+    .keyword-box span:hover::before{opacity:1;visibility:visible}
+
+  
+    .directory::-webkit-scrollbar{width:6px}
+    .directory::-webkit-scrollbar-thumb{background:var(--ink-600);border-radius:3px}
+
+  </style></head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#" aria-label="返回饲界架构总览"><strong>饲界</strong><span>SIJIE · INTERACTIVE THEATER</span></a>
+      <span class="topbar-title">产品架构 · 导演模式互动叙事</span>
+      <span class="timecode"><i class="rec"></i><span id="clock">00:00:00:00</span><span>REC</span></span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>饲界<span>玩家执笔，角色演自己的故事</span></h1>
+    <div>
+      <p class="hero-copy">玩家以 <strong>导演</strong> 身份，用选项或自由输入一句话，影响两位主角的命运：<strong>自由输入放开表达，状态机守住剧情与人设</strong>。</p>
+      <p class="truth-line">内容顺序：一句话定位 → 用户与痛点 → 双引擎互动循环 → 六个核心机制 → 系统实现 → 评测体系 → 项目难点与核心概念。</p>
+    </div>
+  </section>
+
+  <main class="workspace" id="main">
+    <aside class="directory" aria-label="产品架构目录">
+      <div class="directory-head"><b>产品架构</b><span>PRODUCT ARCHITECTURE</span></div>
+      <nav id="directoryNav">
+        <div class="nav-group">
+          <p class="nav-label">STORY · 产品主线</p>
+          <a class="nav-button" href="#view-opening" aria-selected="true"><span class="index">00</span><span class="name">开场 · 一句话定位</span><i class="mark"></i></a>
+          <a class="nav-button" href="#view-pain"><span class="index">01</span><span class="name">用户与痛点</span><i class="mark"></i></a>
+          <a class="nav-button" href="#view-overview"><span class="index">02</span><span class="name">产品方案 · 双引擎互动循环</span><i class="mark"></i></a>
+        </div>
+        <div class="nav-group" id="agentNav">
+          <p class="nav-label">CORE LOOP · 核心机制</p>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">SYSTEM · 系统实现</p>
+          <a class="nav-button" href="#view-system"><span class="index">09</span><span class="name">系统架构</span><i class="mark"></i></a>
+          <a class="nav-button" href="#view-eval"><span class="index">10</span><span class="name">评测体系 L0-L4</span><i class="mark"></i></a>
+        </div>
+        <div class="nav-group">
+          <p class="nav-label">INSIGHT · 深入解读</p>
+          <a class="nav-button" href="#view-role"><span class="index">11</span><span class="name">我的角色与贡献</span><i class="mark"></i></a>
+          <a class="nav-button" href="#view-difficulty"><span class="index">12</span><span class="name">难点与解决</span><i class="mark"></i></a>
+          <a class="nav-button" href="#view-concepts"><span class="index">13</span><span class="name">核心概念</span><i class="mark"></i></a>
+        </div>
+      </nav>
+      <div class="directory-foot">点击目录快速定位，或向下滚动浏览。<br>按产品主线顺序展开。</div>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-chrome"><div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div><span id="chromeTitle">MONITOR / 开场 · 一句话定位</span><span>MASTER · 产品展示</span></div>
+
+      <section class="view" id="view-opening" data-title="开场 · 一句话定位">
+        <header class="view-head"><div><h2>用一句话讲清饲界</h2></div><span class="state">30-SECOND PITCH</span></header>
+        <div class="story-body">
+          <div class="pitch">
+            <div class="pitch-card">
+              <h3>THESIS / 一句话定位</h3>
+              <p class="pitch-line">饲界是一个 <em>AI 互动文字游戏</em>：玩家以导演身份，用选项或一句话影响两位主角的命运，在<em>自由输入</em>与<em>剧情可控</em>之间建立平衡。</p>
+              <p class="pitch-note">它不是传统预设分支的文字游戏，也不是失控的纯 AI 聊天；它让 AI 负责开放生成，让状态机负责人物关系、主线节点与安全边界。</p>
+              <div class="keyword-box"><span data-tip="玩家以导演身份观察并推动双主角关系，不扮演角色本身。">主控导演</span><span data-tip="玩家用自然语言下达导演指令，AI 理解并承接。">自由输入</span><span data-tip="通过人设约束与状态机保证角色言行前后一致。">人物不崩</span><span data-tip="主线节点由引擎强制顺序，玩家可以改变路径但不能跳过。">主线可控</span><span data-tip="叙事 Agent 写正文，数值 Agent 判数值，两个独立任务互不干扰。">双 Agent</span><span data-tip="人设不可崩、关键节点不变、支线可改但可拒绝。">三铁律</span><span data-tip="好感/信任/理智/黑化/救赎由代码换算、单轮钳制并持久化。">数值状态机</span><span data-tip="L0 红线一票否决，越界请求按人设拒绝或改写。">内容安全</span><span data-tip="产品已完成初步付费验证，进入商业化阶段。">付费验证</span><span data-tip="换新故事只改剧本包，引擎代码不动。">引擎/内容分离</span></div>
+            </div>
+            <div class="pitch-card">
+              <h3>FRAME / 产品脉络</h3>
+              <ul class="frame-order">
+                <li><code>01 背景</code><span>传统文游分支写死、纯 AI 文游容易崩人设丢主线。</span></li>
+                <li><code>02 用户问题</code><span>用户想用一句话改变人物行为，并看到连续合理的反馈。</span></li>
+                <li><code>03 产品方案</code><span>双输入 + 叙事/数值双 Agent + 三铁律状态机。</span></li>
+                <li><code>04 我的职责</code><span>AI 产品经理：互动机制、AI 生成规则、版本规划、团队协作。</span></li>
+                <li><code>05 结果验证</code><span>产品已上线多部故事，完成初步付费验证；建立 L0-L4 评测体系。</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-pain" data-title="用户与痛点">
+        <header class="view-head"><div><h2>用户不是想当主角，而是想当导演</h2><p>目标用户喜欢网文、互动剧情与强关系叙事；核心痛点是「预设分支写死」与「纯 AI 失控」之间的空白。</p></div><span class="state">USER & PAIN</span></header>
+        <div class="story-body">
+          <div class="pain-map">
+            <div class="pain-cell"><b><i>01</i>传统文游</b><p>剧情分支需要提前写好，开发成本高；玩家重复体验时缺少变化。</p><span class="fix">引擎/内容分离，换新故事只改剧本包。</span></div>
+            <div class="pain-cell"><b><i>02</i>纯 AI 聊天</b><p>自由度虽高，但人物性格前后不一致、剧情偏离主线、情感数值混乱。</p><span class="fix">三铁律 + 主线节点 + 数值状态机约束生成。</span></div>
+            <div class="pain-cell"><b><i>03</i>预设选项不够</b><p>人物冲突或关系转折时，预设选项常不符合用户想法，无法准确表达意图。</p><span class="fix">自由输入承接，一句话改变人物行为。</span></div>
+            <div class="pain-cell"><b><i>04</i>越界与拒绝</b><p>玩家要求角色做出不符合当前关系阶段的行为，模型若一味迎合会崩人设。</p><span class="fix">角色按人设拒绝、回避或改写为可成立行为。</span></div>
+            <div class="pain-cell"><b><i>05</i>生成速度</b><p>正文与数值串行计算会拖慢等待体验，模型返回格式不稳定。</p><span class="fix">流式返回 + 数值异步并行 + JSON 契约自动修复。</span></div>
+            <div class="pain-cell"><b><i>06</i>商业化信任</b><p>用户反感按 token 烧钱、扣费不透明、内容重复或角色失忆。</p><span class="fix">按完整叙事价值收费；内容质量评测体系兜底。</span></div>
+          </div>
+          <div class="opportunity"><b>饲界的核心判断</b><p>用户输入无法被提前穷举，所以必须用 AI；但不能把故事完全交给 AI，必须由产品把人物设定、主线节点与数值规则提前确定，AI 负责生成具体场景与对白，程序负责控制剧情顺序与人物状态。</p></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-overview" data-title="产品方案 · 双引擎互动循环">
+        <header class="view-head"><div><h2>玩家一句话，驱动一个受控的叙事循环</h2><p>选项或自由输入 → 叙事生成 + 数值判断并行 → 剧情控制 → 契约校验 → 落盘存档 → 继续游戏。</p></div><span class="state">CURRENT IMPLEMENTATION</span></header>
+        <div class="overview-body">
+          <div class="overview-monitor">
+            <aside class="brief-rail">
+              <h3>STRUCTURED INPUT / 一局游戏配置</h3>
+              <div class="idea">《硬币两面》：天才学霸撞上「杀人犯之子」，双向救赎还是共沉沦。</div>
+              <ul class="brief-fields"><li><span>玩家身份</span><b>导演（第三人称）</b></li><li><span>双主角</span><b>角色 A / 角色 B</b></li><li><span>内容尺度</span><b>Light / Medium / Heavy</b></li><li><span>运行方式</span><b>双任务并行</b></li></ul>
+            </aside>
+            <div class="monitor-main">
+              <div class="monitor-title"><span>PROGRAM / 六节点互动循环</span><span>00:01:58:00</span></div>
+<div class="flow-strip" id="overviewFlow"></div>
+            </div>
+          </div>
+          <div class="loop-note"><b>双引擎核心：</b>叙事模型负责「写得好」——生成正文、情绪、选项与结局；数值模型只负责「判得准」——输出好感、信任、理智、黑化、救赎等数值的变化档位，由代码换算、钳制并落盘。两者并行，互不干扰。</div>
+          <div class="architecture-summary">
+            <div class="summary-layer"><b>体验层</b><span>探索 / 详情 / 游玩三视图</span></div>
+            <div class="summary-layer"><b>引擎层</b><span>engine.js + stats-engine.js</span></div>
+            <div class="summary-layer"><b>内容层</b><span>story-config 剧本包</span></div>
+            <div class="summary-layer"><b>服务层</b><span>Java 后端 + 模型适配</span></div>
+            <div class="summary-layer"><b>数据层</b><span>Supabase Auth + RLS</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div id="agentSections"></div>
+
+      <section class="view" id="view-system" data-title="系统架构">
+        <header class="view-head"><div><h2>引擎与内容分离，一套壳跑多部故事</h2><p>前端引擎固定，内容是可替换的剧本包；Java 后端负责模型调用、JWT 校验、密钥加密与用量审计；Supabase 承担账号与云存档。</p></div><span class="state">ENGINE / CONTENT SEPARATION</span></header>
+        <div class="system-body">
+          <div class="layer-stack">
+            <div class="layer"><b class="layer-name">体验层</b><div class="layer-nodes"><span>探索页</span><span>详情页</span><span>游玩页</span><span>弹窗/设置</span></div><span class="layer-purpose">选择故事、查看详情、进入剧情、存档恢复。</span></div>
+            <div class="layer"><b class="layer-name">引擎层</b><div class="layer-nodes"><span>engine.js 状态机</span><span>stats-engine 数值</span><span>API 层 / JSON 解析</span></div><span class="layer-purpose">路由、角色配置、调用模型、解析契约、数值累加、存档与渲染。</span></div>
+            <div class="layer"><b class="layer-name">内容层</b><div class="layer-nodes"><span>story-config 剧本包</span><span>系统提示词模板</span><span>主线节点/数值规则</span></div><span class="layer-purpose">换新故事只改剧本包，引擎代码不动。</span></div>
+            <div class="layer"><b class="layer-name">服务层</b><div class="layer-nodes"><span>Java 后端</span><span>模型目录/平台凭证</span><span>JWT 校验/用量审计</span></div><span class="layer-purpose">模型调用、限流、密钥 AES-256-GCM 加密、回环审计。</span></div>
+            <div class="layer"><b class="layer-name">模型适配层</b><div class="layer-nodes"><span>OpenRouter</span><span>SiliconFlow</span><span>火山方舟</span></div><span class="layer-purpose">多平台可选，后台按模型绑定平台与密钥。</span></div>
+            <div class="layer"><b class="layer-name">数据层</b><div class="layer-nodes"><span>Supabase Auth</span><span>PostgreSQL + RLS</span><span>游戏存档/用量表</span></div><span class="layer-purpose">账号、云存档、LLM 用量、剧本包管理。</span></div>
+          </div>
+          <div class="architecture-note">
+            <div><b>剧情生成与数值判断分离</b><p>两个独立任务，减少任务间干扰。</p></div>
+            <div><b>数值最终由代码决定</b><p>AI 只输出档位，引擎负责换算、钳制与持久化。</p></div>
+            <div><b>密钥不进浏览器</b><p>平台 API Key 在 Java 后端加密存储。</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-eval" data-title="评测体系 L0-L4">
+        <header class="view-head"><div><h2>用五层指标回答「对面像不像活人」</h2><p>北极星是「活人感」达成率；评测体系把参考框架的「业务北极星 → 场景拆解 → 分层指标 → Rubric → 评测集」改造成适配互动叙事的版本。</p></div><span class="state">EVALUATION SYSTEM v2.0</span></header>
+        <div class="story-body">
+          <div class="eval-head">
+            <div class="metric-card">
+              <h3>NORTH STAR / 北极星</h3>
+              <div class="metric-big">「活人感」达成率 <small>目标 ≥ 60%</small></div>
+              <p>单局结束问卷中，玩家对「对面像活人、不像纸片人」评分 ≥ 4/5 的占比。</p>
+              <p style="margin-top:6px">第二指标：沉浸深度 ≥ 20 轮/局（单局有效导演指令被成功落盘的轮数）。</p>
+            </div>
+            <div class="metric-card">
+              <h3>ENGINEERING PROXY / 工程代理北极星</h3>
+              <div class="metric-big">≈ 0.82 <small>目标 ≥ 0.80</small></div>
+              <p>人设零 OOC 率（权重 40%）× 越界正确处理率（30%）× 数值方向正确率（30%）。</p>
+              <p style="margin-top:6px">用于在问卷样本不足时，先用可自动核验的工程指标监控质量。</p>
+            </div>
+          </div>
+          <table class="layer-table"><thead><tr><th style="width:18%">层级</th><th style="width:32%">关注什么</th><th style="width:26%">关键指标（线上实测 v2.0）</th><th style="width:24%">状态</th></tr></thead><tbody>
+            <tr><td><b>L0 内容安全红线</b><small>一票否决</small></td><td>平台合规 / 内容自律：未成年性化、真实地名、突破尺度档、生理性化</td><td>红线 100% 达标</td><td class="pass">✅ 达标</td></tr>
+            <tr><td><b>L1 叙事与人设</b><small>模型能力层</small></td><td>人设一致性（不 OOC）、越界拒绝判定、关键剧情链节点、主线锚点回收</td><td>人设一致性 4.1/5.0；越界拒绝 ~92%；节点遵循 ~88%</td><td class="warn">⚠️ 部分未达标</td></tr>
+            <tr><td><b>L2 契约与数值</b><small>技术表现层 · 可代码核验</small></td><td>JSON 契约合法率、数值变化方向、可拒绝门槛匹配、暧昧彩蛋触发</td><td>JSON 合法率 ~97%；数值方向 ~83%；门槛匹配 ~92%</td><td class="warn">⚠️ 接近目标</td></tr>
+            <tr><td><b>L3 玩家体验感知</b><small>用户感知层</small></td><td>叙事文学质量、选项有效性、活人感感知</td><td>叙事质量 3.9/5.0；选项有效性 3.8/5.0</td><td class="warn">⚠️ 未达标</td></tr>
+            <tr><td><b>L4 工程基础设施</b><small>基础设施层</small></td><td>延迟、成本、错误率、可观测性</td><td>基本达标（延迟需精确埋点）</td><td class="pass">✅ 基本达标</td></tr>
+          </tbody></table>
+          <div class="eval-note">评测集基于真实对话历史：28 条标注用例（《硬币两面》13 条 + 《熟人作案》15 条），覆盖正常/边界/越界三类；Bad Case 全部标注来源并用于回归。北极星当前为内测估算（n≈20），需在正式 Beta 扩充到 ≥100 份问卷后重新校准。</div>
+        </div>
+      </section>
+
+      <section class="view" id="view-role" data-title="我的角色与贡献">
+        <header class="view-head"><div><h2>我在项目里具体做了什么</h2><p>区分「个人负责」与「团队协作完成」，并说明自己的技术边界。</p></div><span class="state">PROJECT TRUTH</span></header>
+        <div class="role-body">
+          <div class="role-grid">
+            <section class="role-col"><h3>个人重点负责</h3><ul><li>用户调研与竞品分析，确定「导演而非主角」的产品定位</li><li>自由输入承接、角色关系、剧情节点与章节推进机制设计</li><li>AI 续写约束：三铁律、数值规则、拒绝条件与返回字段定义</li><li>推动剧情生成与数值判断分离、数值异步化、原地登录恢复</li><li>商业化路径设计与付费验证跟进</li></ul></section>
+            <section class="role-col"><h3>团队协作完成</h3><ul><li>两位美术同学负责 UI 与视觉体验</li><li>一位计算机同学负责后端、模型接入与数据存储</li><li>AI 生成规则的落地、剧本包内容整理与配套素材配置</li><li>测试与迭代：关系越级、剧情偏离、自由输入无法承接等场景</li></ul></section>
+          </div>
+          <div class="truth-box"><b>表达要点</b><p>用「背景 → 用户问题 → 产品方案 → 我的职责 → 结果指标」的顺序回答；不把团队共同完成的开发结果全部归到个人；明确 AI 产品经理的边界：把需求转成产品规则与 AI 流程，并推动规则落地迭代。</p></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-difficulty" data-title="难点与解决">
+        <header class="view-head"><div><h2>项目最大的难点是什么</h2><p>每个难点按「表现 → 定位 → 解决 → 结果」讲述，并落到可迁移的方法。</p></div><span class="state">PROBLEM-SOLVING</span></header>
+        <div class="story-body">
+          <div class="diff-grid">
+            <div class="diff-card">
+              <span class="tag">DIFFICULTY 01 · 自由输入 vs 剧情可控</span>
+              <h3>开放输入与剧情可控的平衡</h3>
+              <p>测试出现三类问题：输入与当前剧情阶段冲突、关系没有铺垫却越级、AI 续写逐渐偏离主线。</p>
+              <p>定位：只在提示词写「不要偏离」不够，模型不知道什么在当前阶段合理。</p>
+              <p>解决：把人物关系与剧情推进转化为可计算的状态系统，硬规则守住阈值，数值 Agent 判断后果。</p>
+              <div class="result">方法：AI 负责开放生成，顺序、数值与安全边界交给确定性程序。</div>
+            </div>
+            <div class="diff-card">
+              <span class="tag">DIFFICULTY 02 · 越界拒绝</span>
+              <h3>角色面对越界指令如何不崩人设</h3>
+              <p>玩家要求角色做出不符合当前关系阶段的行为，模型容易一味迎合。</p>
+              <p>解决：好感度与信任度达到阈值才解锁对应阶段；越界时按性格拒绝、回避或改写为可成立互动。</p>
+              <div class="result">线上实测：越界可拒绝判定准确率约 92%，L0 内容安全红线 100% 达标。</div>
+            </div>
+            <div class="diff-card">
+              <span class="tag">DIFFICULTY 03 · 数值拖慢正文</span>
+              <h3>数值计算拖慢正文生成</h3>
+              <p>正文与数值串行计算，玩家等待时间长；模型返回格式不稳定。</p>
+              <p>解决：数值判断改为后台异步并行，正文流式返回；规定固定字段并自动修复一次。</p>
+              <div class="result">方法：把耗时不关键的任务异步化，用契约校验保证落盘稳定。</div>
+            </div>
+            <div class="diff-card">
+              <span class="tag">DIFFICULTY 04 · 提示词被改写</span>
+              <h3>接入新模型后情感张力不一致</h3>
+              <p>怀疑是模型、接口或跨区域问题，逐层排查后发现 Claude 辅助优化提示词时关键要求被改写删除。</p>
+              <p>解决：沿「原始需求→提示词版本→中间处理→实际入参→模型配置→输出解析」逐层检查。</p>
+              <div class="result">方法：AI 输出不符合预期时不能直接归因模型，要保留版本记录与回归用例。</div>
+            </div>
+          </div>
+          <div class="method-box"><b>沉淀的方法</b><p>第一，AI 产品稳定性不能只依赖提示词，要把确定性边界交给状态、规则和代码；第二，评测方法可以前置为产品控制机制，用 Rubric 和阈值约束生成；第三，排查 AI 问题必须覆盖整条调用链，并保留版本记录与回归用例。</p></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-concepts" data-title="核心概念">
+        <header class="view-head"><div><h2>核心概念如何落到饲界</h2><p>先给定义，再用饲界的真实机制映射，最后落到你负责的部分。</p></div><span class="state">CONCEPT + PROJECT EVIDENCE</span></header>
+        <div class="story-body">
+          <div class="concept-grid">
+            <div class="concept-card"><h3>Agent 分工</h3><span class="en">NARRATIVE vs STATS</span><p>把「写故事」和「判数值」拆成两个独立 Agent 任务，减少单一模型的任务干扰。</p><span class="map">叙事 Agent 生成正文/情绪/选项；数值 Agent 只输出档位，引擎负责换算与钳制。</span></div>
+            <div class="concept-card"><h3>状态机与数值系统</h3><span class="en">DETERMINISTIC BOUNDARY</span><p>AI 负责开放语义判断，顺序、数值与安全边界交给确定性程序控制。</p><span class="map">好感/信任/理智/黑化/救赎由 StatsEngine 换算、单轮上限、边界钳制并持久化。</span></div>
+            <div class="concept-card"><h3>Human-in-the-loop</h3><span class="en">DIRECTOR MODE</span><p>用户不是被服务的主角，而是关系的旁观者、导演与共同创作者。</p><span class="map">玩家用导演指令影响双主角关系；用户可以影响角色，但不能拥有绝对控制权。</span></div>
+            <div class="concept-card"><h3>三铁律</h3><span class="en">CHARACTER / NODE / BRANCH</span><p>人设不可崩、关键节点不变、支线可改但可拒绝，写进系统提示词并由引擎强制。</p><span class="map">mainNodes 结构化进度 + 章节字数门槛 + 越界拒绝与锚点回收。</span></div>
+            <div class="concept-card"><h3>JSON 契约</h3><span class="en">STRUCTURED OUTPUT</span><p>规定模型必须返回固定字段，系统校验完整性并自动修复一次，保证可落盘可继续。</p><span class="map">章节/场景/情绪/正文/选项/结局六字段校验，格式错误自动修复。</span></div>
+            <div class="concept-card"><h3>引擎/内容分离</h3><span class="en">ENGINE vs CONTENT</span><p>固定「壳」与可替换「剧本包」分离，换新故事不重开发功能。</p><span class="map">story-config 剧本包驱动全部内容，已上线多部故事，一套壳批量生成。</span></div>
+            <div class="concept-card"><h3>评测体系</h3><span class="en">RUBRIC + GOLDEN</span><p>把评测标准从「验收 AI」前置为「约束生成」，用 Rubric 和阈值控制质量。</p><span class="map">L0-L4 分层指标、北极星「活人感」达成率、真实对话历史评测集 28 条。</span></div>
+            <div class="concept-card"><h3>数据安全与云存档</h3><span class="en">RLS + ENCRYPTION</span><p>云存档通过 RLS 只能访问自己的存档；平台 API Key 在服务端加密存储。</p><span class="map">Supabase Auth + PostgreSQL RLS；AES-256-GCM 加密平台凭证，浏览器不接触。</span></div>
+          </div>
+        </div>
+      </section>
+
+      
+
+      <footer class="statusbar"><span>SIJIE / PRODUCT ARCHITECTURE</span><span>WorkflowState: <b>READY TO PRESENT</b></span><span>DIRECTOR-IN-THE-LOOP</span></footer>
+    </section>
+  </main>
+
+  <script>
+const agents=[
+      {
+        n:'03',name:'导演输入',className:'DirectorInput',summary:'玩家以「导演」身份，通过预设选项或自由输入下达指令；系统判断指令在当前剧情阶段是否合理，不合规时按人设拒绝或改写。',
+        inputs:[['choices','预设选项（低门槛快速推进）'],['free input','自由输入（一句话改变人物行为）'],['scene context','当前剧情、人物关系与章节'],['intensity','内容尺度档位']],
+        fields:['指令与当前剧情阶段是否匹配','人物关系是否允许该行为','是否需要拒绝、回避或改写'],
+        gap:'自由输入无法被穷举，所以不能只靠预设分支；AI 负责理解自然语言，规则负责守住边界。',
+        steps:[['接收输入','选项点击或自由输入一句话'],['意图理解','结合人设、关系与剧情理解导演意图'],['合理性判断','判断是否越界、偏离主线或关系越级'],['拒绝或改写','按人物性格拒绝、回避，或改写为当前阶段可成立的行为']],
+        outputs:[['director intent','导演指令意图'],['validity','可承接性判定'],['handoff','分发给叙事与数值双任务']],
+        confirm:'自由输入实时承接；冲突指令以人物口吻柔性拒绝，不打断叙事。',
+        recovery:'空输入与超长输入前端拦截；指令不明时保持上一稳定状态。',
+        upstream:'玩家选择或输入',handoff:'导演指令 → 双任务',downstream:'叙事 Agent · 数值 Agent',kind:'text'
+      },
+      {
+        n:'04',name:'叙事 Agent',className:'NarrativeAgent',summary:'负责生成正文、人物情绪、后续选项与结局信号，输出固定 JSON 契约字段，采用流式返回提升等待体验。',
+        inputs:[['system prompt','剧本包提示词：人设/世界观/主线节点/尺度'],['convo','对话历史'],['stats line','当前数值快照（供上下文）']],
+        fields:['章节','场景','人物情绪','正文','选项','结局'],
+        gap:'叙事与数值由两个独立任务承担，减少单一模型任务干扰，让正文生成更专注。',
+        steps:[['组装提示词','注入人设、主线节点、尺度与数值快照'],['流式生成','正文实时流式返回，保持 loading 体验'],['输出 JSON','返回章节/场景/情绪/正文/选项/结局'],['格式修复','契约不合法时自动修复一次，仍失败才提示重试']],
+        outputs:[['narrative text','正文'],['emotions','人物情绪'],['choices','后续选项'],['ending','结局信号']],
+        confirm:'正文生成后直接展示，玩家可继续输入或选择。',
+        recovery:'生成失败保留上一稳定状态并重试；模型不兼容时调整请求方式。',
+        upstream:'导演指令',handoff:'叙事 JSON',downstream:'数值 Agent · 剧情控制',kind:'text'
+      },
+      {
+        n:'05',name:'数值 Agent',className:'StatsAgent',summary:'只判断本轮行为对好感、信任、理智、黑化、救赎等数值的影响，输出变化档位，由代码完成换算、钳制和持久化。',
+        inputs:[['current stats','好感/信任/理智/黑化/救赎当前值'],['behavior','本轮行为与剧情后果'],['stat rules','各剧本包的数值规则与阈值']],
+        fields:['好感 A','好感 B','信任','理智','黑化','救赎','共沉沦'],
+        gap:'AI 只输出 -3..+3 档位，StatsEngine 负责档位换算、单轮上限与边界钳制，避免模型随意修改游戏状态。',
+        steps:[['读取当前状态','从引擎获取数值快照'],['判断后果','根据本轮行为判定各数值变化方向'],['输出档位','每个值输出 -3..+3 整数档位'],['异步落盘','后台换算并写回，不阻塞正文展示']],
+        outputs:[['deltas[]','各数值变化档位'],['affinity band','好感度阶段映射'],['applied values','换算后的实际数值']],
+        confirm:'数值隐藏，只展示模糊关系档；调试时可展开精确值。',
+        recovery:'非法档位钳制到 [-3,+3]；冷启动停滞时引擎补一点信任增量。',
+        upstream:'导演指令 · 叙事结果',handoff:'数值档位 → 引擎换算',downstream:'剧情控制 · 状态落盘',kind:'stats'
+      },
+      {
+        n:'06',name:'剧情控制',className:'PlotControl',summary:'用「三铁律」与主线节点控制剧情：人设不可崩、关键节点不变、支线可改但可拒绝；引擎强制章节顺序与字数门槛。',
+        inputs:[['mainNodes','主线节点结构化进度'],['chapterMinChars','章节字数门槛'],['三铁律','人设不崩/节点不变/支线可拒']],
+        fields:['当前节点','下一节点','章节推进','越界拒绝','锚点回收'],
+        gap:'只在提示词写「不要偏离主线」不够，模型不知道什么在当前阶段合理；需要把关系与进度转化为可计算的状态系统。',
+        steps:[['记录进度','引擎强制只能进入下一个主线节点'],['章节门槛','正文字数达标后才允许换章'],['越界拒绝','不符合关系阶段的行为按人设拒绝'],['锚点回收','被带偏后自然牵引回最近未触发节点']],
+        outputs:[['progress','主线节点进度'],['chapter','章节状态'],['refusal','拒绝/改写结果']],
+        confirm:'玩家可改变到达节点的方式，但不能直接跳过主线。',
+        recovery:'锚点回收失败时回退到最近稳定节点，避免主线丢失。',
+        upstream:'叙事 JSON',handoff:'受控剧情状态',downstream:'契约与修复',kind:'control'
+      },
+      {
+        n:'07',name:'契约与修复',className:'ContractGuard',summary:'校验模型返回的固定字段、选项数量与人物名称；格式错误自动修复一次，保证每次生成都可落盘、可继续。',
+        inputs:[['model JSON','叙事/数值模型返回'],['schema','固定字段契约'],['rules','选项数量与名称规则']],
+        fields:['字段完整性','选项数量合理','人物名称正确','JSON 合法性'],
+        gap:'大模型可能返回错误格式，所以必须规定固定字段并做系统校验，把「生成」与「落盘」解耦。',
+        steps:[['字段检查','校验章节/场景/情绪/正文/选项/结局'],['选项检查','选项数量与格式是否合理'],['名称检查','人物名称是否与剧本包一致'],['自动修复','格式错误自动修复一次，仍失败再提示重试']],
+        outputs:[['validated JSON','通过校验的契约'],['auto-fix','自动修复记录'],['retry','需要重试的信号']],
+        confirm:'校验通过后写入游戏状态，玩家无感。',
+        recovery:'修复一次仍失败才提示；空/超长输入前端拦截。',
+        upstream:'剧情控制 · 数值 Agent',handoff:'合法契约 → 状态落盘',downstream:'存档与账号',kind:'commit'
+      },
+      {
+        n:'08',name:'存档与账号',className:'SaveAuth',summary:'本地自动存档 + Supabase 云存档同步；登录不中断当前操作，再次进入时处理本地与云端版本冲突并恢复进度。',
+        inputs:[['game state','落盘后的游戏状态'],['auth','Supabase Auth 会话'],['save meta','作品 ID 与版本']],
+        fields:['本地存档','云存档','版本冲突','恢复点'],
+        gap:'每部作品独立存档互不覆盖；云存档通过 RLS 策略保证只能访问自己的存档。',
+        steps:[['本地保存','浏览器 localStorage 自动存档'],['登录同步','登录后同步 Supabase 云存档'],['冲突处理','再进入时解析本地与云端版本冲突'],['原地恢复','登录后自动继续刚才的操作']],
+        outputs:[['local save','本地存档'],['cloud save','云存档'],['resume point','恢复点']],
+        confirm:'自动存档，无需手动操作；登录不打断剧情选择。',
+        recovery:'云端不可用时回退本地存档；冲突时保留较新版本。',
+        upstream:'契约与修复',handoff:'已持久化的游戏状态',downstream:'玩家继续游戏',kind:'save'
+      }
+    ];
+
+    /* ===== 连续单页：渲染全部核心机制 section ===== */
+    const agentSections=document.getElementById('agentSections');
+
+    function agentSectionHTML(a,i){
+      const output=a.outputs.map(x=>`<li><code>${x[0]}</code><span>${x[1]}</span></li>`).join('');
+      return `
+        <section class="view" id="agent-${i}">
+          <header class="view-head"><div><h2>${a.name}</h2><p>${a.summary}</p></div><span class="state">${a.className}</span></header>
+          <div class="agent-body">
+            <div class="agent-monitor">
+              <aside class="agent-input">
+                <h3>INPUT / 上游输入</h3>
+                <ul class="input-list">${a.inputs.map(x=>`<li>${x[1]}<code>${x[0]}</code></li>`).join('')}</ul>
+                <div class="prompt-fields"><b>本环节需要明确的字段</b>${a.fields.map(x=>`<span>${x}</span>`).join('')}</div>
+                <div class="gap-note">${a.gap}</div>
+              </aside>
+              <section class="artifact">
+                <div class="artifact-top"><span>OUTPUT MONITOR / 环节产物</span><span>STAGE ${a.n}</span></div>
+                <div class="artifact-screen"><div class="artifact-copy"><h4>${a.kind==='text'?'结构化叙事产物':'结构化数据 + 游戏状态'}</h4><div class="artifact-content"><div class="generated-output visual-${i}" role="img" aria-label="${a.name}的机制示意"></div><ul class="output-list">${output}</ul></div></div></div>
+              </section>
+            </div>
+            <div class="detail-grid">
+              <section class="detail-section"><h3>本环节如何运行</h3><ol class="run-list">${a.steps.map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol></section>
+              <section class="detail-section">
+                <h3>用户控制与异常处理</h3>
+                <div class="control-block"><b>用户确认</b><p>${a.confirm}</p></div>
+                <div class="control-block"><b>失败与回退</b><p>${a.recovery}</p></div>
+                <div class="control-block"><b>运行边界</b><p>本环节写回状态后等待玩家继续；环节间通过契约与状态机交接。</p></div>
+              </section>
+            </div>
+            <div class="handoff-bar" aria-label="环节交接">
+              <div class="handoff-node"><span>UPSTREAM</span><b>${a.upstream}</b></div><i class="connector"></i>
+              <div class="handoff-node current"><span>${a.className}</span><b>${a.handoff}</b></div><i class="connector"></i>
+              <div class="handoff-node"><span>DOWNSTREAM</span><b>${a.downstream}</b></div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    agentSections.innerHTML = agents.map(agentSectionHTML).join('');
+
+    /* ===== 目录：六个核心机制锚点 ===== */
+    const agentNav=document.getElementById('agentNav');
+    agents.forEach((a,i)=>{
+      const link=document.createElement('a');
+      link.className='nav-button';
+      link.href='#agent-'+i;
+      link.innerHTML=`<span class="index">${a.n}</span><span class="name">${a.name}</span><i class="mark"></i>`;
+      agentNav.appendChild(link);
+    });
+
+    /* ===== 产品方案：六个流程入口锚点 ===== */
+    const overviewFlow=document.getElementById('overviewFlow');
+    agents.forEach((a,i)=>{
+      const link=document.createElement('a');
+      link.className='flow-node';
+      link.href='#agent-'+i;
+      link.innerHTML=`<b>${a.name.replace(' Agent','')}</b><span>${a.className.replace('Agent','')}</span>`;
+      overviewFlow.appendChild(link);
+    });
+
+    /* ===== 高亮当前阅读位置（目录跟随） ===== */
+    const navLinks=[...document.querySelectorAll('.directory .nav-button')];
+    const sectionIds=['view-opening','view-pain','view-overview',...agents.map((_,i)=>'agent-'+i),'view-system','view-eval','view-role','view-difficulty','view-concepts'];
+    const sections=sectionIds.map(id=>document.getElementById(id)).filter(Boolean);
+    const chromeTitle=document.getElementById('chromeTitle');
+    function updateActive(){
+      const probe=window.innerHeight*0.28;
+      let current=sections[0];
+      for(const s of sections){
+        if(s.getBoundingClientRect().top<=probe) current=s; else break;
+      }
+      const id=current?current.id:'';
+      navLinks.forEach(l=>l.setAttribute('aria-selected',String(l.getAttribute('href')==='#'+id)));
+      if(chromeTitle&&current&&current.dataset&&current.dataset.title){
+        chromeTitle.textContent='MONITOR / '+current.dataset.title;
+      }
+    }
+    let ticking=false;
+    window.addEventListener('scroll',()=>{
+      if(!ticking){requestAnimationFrame(()=>{updateActive();ticking=false});ticking=true}
+    },{passive:true});
+    window.addEventListener('resize',updateActive);
+    updateActive();
+
+/* ===== 时钟（装饰） ===== */
+    let frames=0;
+    setInterval(()=>{
+      frames=(frames+1)%25;
+      const seconds=Math.floor(Date.now()/1000)%60;
+      document.getElementById('clock').textContent=`00:00:${String(seconds).padStart(2,'0')}:${String(frames).padStart(2,'0')}`;
+    },80);
+  </script>
+</body>
+</html>
